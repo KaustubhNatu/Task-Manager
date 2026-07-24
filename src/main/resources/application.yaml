@@ -1,3 +1,6 @@
 spring:
   application:
     name: task-manager-api
+
+server:
+  port: 3232

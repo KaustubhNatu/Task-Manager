@@ -2,10 +2,12 @@ package com.example.taskmanagerapi.controllers;
 
 import com.example.taskmanagerapi.dto.CreateTaskDTO;
 import com.example.taskmanagerapi.dto.ErrorResponseDTO;
+import com.example.taskmanagerapi.dto.TaskResponseDTO;
 import com.example.taskmanagerapi.dto.UpdateTaskDTO;
 import com.example.taskmanagerapi.entities.TaskEntity;
+import com.example.taskmanagerapi.service.NotesService;
 import com.example.taskmanagerapi.service.TaskService;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.modelmapper.ModelMapper;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
@@ -17,8 +19,14 @@ import java.util.List;
 @RequestMapping("/tasks")
 public class TaskController {
 
-    @Autowired
-    private TaskService taskService;
+    private final TaskService taskService;
+    private final NotesService notesService;
+    private final ModelMapper modelMapper=new ModelMapper();
+
+    public TaskController(TaskService taskService, NotesService notesService) {
+        this.taskService = taskService;
+        this.notesService = notesService;
+    }
 
     @PostMapping("")
     public ResponseEntity<TaskEntity> createTask(@RequestBody CreateTaskDTO body) throws ParseException {
@@ -28,18 +36,21 @@ public class TaskController {
     }
 
     @GetMapping("")
-    public ResponseEntity<List<TaskEntity>> getAllTasks() {
+    public ResponseEntity<List<TaskEntity>> getTasks() {
         var tasks = taskService.getTasks();
-        return ResponseEntity.ok().body(tasks);
+        return ResponseEntity.ok(tasks);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<TaskEntity> getTaskById(@PathVariable Integer id) {
+    public ResponseEntity<TaskResponseDTO> getTaskById(@PathVariable Integer id) {
         var task = taskService.getTaskById(id);
+        var notes= notesService.getNotesForTask(id);
         if (task == null) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok().body(task);
+        var taskResponse = modelMapper.map(task, TaskResponseDTO.class);
+        taskResponse.setNotes(notes);
+        return ResponseEntity.ok(taskResponse);
     }
 
     @PatchMapping("/{id}")
@@ -48,11 +59,13 @@ public class TaskController {
         if (task == null) {
             return ResponseEntity.notFound().build();
         }
+
         return ResponseEntity.ok().body(task);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponseDTO> handleErrors(ParseException e) {
+        //noinspection DataFlowIssue
         if(e instanceof ParseException) {
             return ResponseEntity.badRequest().body(new ErrorResponseDTO("Invalid date format"));
         }
